@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>V8Flow - Gerenciamento de Workflows</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #0a0a0a;
+            color: #e0e0e0;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Canvas Background */
+        #canvas-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -2;
+            background: #0a0a0a;
+        }
+
+        /* Animated Background Elements */
+        .bg-animated {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            z-index: -1;
+        }
+
+        .grid-line {
+            position: absolute;
+            background: rgba(255, 51, 102, 0.15);
+            animation: move-lines 20s linear infinite;
+        }
+
+        .grid-line-horizontal {
+            height: 1px;
+            width: 100%;
+        }
+
+        .grid-line-vertical {
+            width: 1px;
+            height: 100%;
+        }
+
+        .radar-wave {
+            position: absolute;
+            border: 1px solid rgba(255, 51, 102, 0.1);
+            border-radius: 50%;
+            animation: pulse 4s ease-out infinite;
+        }
+
+        .glow-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 300px;
+            height: 300px;
+            background: radial-gradient(circle, rgba(255, 51, 102, 0.1) 0%, transparent 70%);
+            animation: glow 3s ease-in-out infinite;
+            border-radius: 50%;
+        }
+
+        .particle {
+            position: absolute;
+            width: 2px;
+            height: 2px;
+            background: #ff3366;
+            border-radius: 50%;
+            animation: float-up 8s linear infinite;
+        }
+
+        .particle.orange {
+            background: #ff6600;
+        }
+
+        .vignette {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(ellipse at center, transparent 30%, rgba(0, 0, 0, 0.7) 100%);
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        @keyframes move-lines {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        @keyframes pulse {
+            0% {
+                opacity: 1;
+                transform: scale(0);
+            }
+            100% {
+                opacity: 0;
+                transform: scale(1);
+            }
+        }
+
+        @keyframes glow {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 0.7; }
+        }
+
+        @keyframes float-up {
+            0% {
+                transform: translateY(100vh) translateX(0);
+                opacity: 0;
+            }
+            10% {
+                opacity: 1;
+            }
+            90% {
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(-100vh) translateX(100px);
+                opacity: 0;
+            }
+        }
+
+        /* Utility */
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 20px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Glassmorphism Cards */
+        .glass-card {
+            background: rgba(17, 17, 17, 0.75);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 51, 102, 0.2);
+            border-radius: 16px;
+            padding: 32px;
+            transition: all 0.3s ease;
+        }
+
+        .glass-card:hover {
+            border-color: #ff3366;
+            box-shadow: 0 8px 32px rgba(255, 51, 102, 0.15);
+            transform: translateY(3px);
+        }
+
+        /* Typography */
+        .logo {
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #ff3366, #ff6600);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        h1, h2, h3 {
+            margin: 0 0 1rem 0;
+        }
+
+        /* Forms */
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: #e0e0e0;
+            font-weight: 500;
+        }
+
+        input[type="text"],
+        input[type="password"] {
+            width: 100%;
+            padding: 12px 16px;
+            background: rgba(10, 10, 10, 0.7);
+            border: 1px solid #2a2a2a;
+            border-radius: 8px;
+            color: #e0e0e0;
+            font-size: 16px;
+            transition: all 0.3s ease;
+        }
+
+        input[type="text"]:focus,
+        input[type="password"]:focus {
+            outline: none;
+            border-color: #ff3366;
+            box-shadow: 0 0 0 3px rgba(255, 51, 102, 0.1);
+        }
+
+        /* Buttons */
+        .btn {
+            padding: 12px 24px;
+            border: 1px solid rgba(255, 51, 102, 0.5);
+            background: transparent;
+            color: #ff3366;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-block;
+            text-align: center;
+        }
+
+        .btn:hover {
+            background: rgba(255, 51, 102, 0.15);
+            border-color: #ff3366;
+            transform: translateY(-2px);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #ff3366, #ff6600);
+            border: none;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #ff2244, #ff5500);
+            transform: translateY(-2px);
+        }
+
+        .btn-danger {
+            border-color: rgba(255, 0, 0, 0.5);
+            color: #ff4444;
+        }
+
+        .btn-danger:hover {
+            background: rgba(255, 0, 0, 0.15);
+            border-color: #ff4444;
+        }
+
+        /* Layout */
+        .login-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            width: 100%;
+            padding: 20px;
+        }
+
+        .login-card {
+            max-width: 450px;
+            width: 100%;
+        }
+
+        .main-container {
+            display: none;
+            padding: 2rem 0;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            padding: 1rem 0;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .header-right {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .dashboard-card {
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .dashboard-card h3 {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #e0e0e0;
+            margin-bottom: 0.5rem;
+        }
+
+        .dashboard-card .value {
+            font-size: 2rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #ff3366, #ff6600);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .section {
+            margin-bottom: 2rem;
+        }
+
+        .section-header {
+            margin-bottom: 1rem;
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+
+        /* Workflow Lists */
+        .workflow-list {
+            display: grid;
+            gap: 1rem;
+        }
+
+        .workflow-item {
+            background: rgba(17, 17, 17, 0.5);
+            border: 1px solid rgba(255, 51, 102, 0.1);
+            border-radius: 12px;
+            padding: 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .workflow-item:hover {
+            border-color: #ff3366;
+            background: rgba(17, 17, 17, 0.7);
+        }
+
+        .workflow-item.selected {
+            border-color: #ff3366;
+            background: rgba(255, 51, 102, 0.1);
+        }
+
+        .workflow-info h4 {
+            margin: 0 0 0.25rem 0;
+        }
+
+        .workflow-info .progress {
+            font-size: 0.9rem;
+            color: #888;
+        }
+
+        /* Task Lists */
+        .task-list {
+            display: grid;
+            gap: 0.5rem;
+        }
+
+        .task-item {
+            background: rgba(10, 10, 10, 0.5);
+            border: 1px solid rgba(255, 51, 102, 0.1);
+            border-radius: 8px;
+            padding: 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s ease;
+        }
+
+        .task-item.completed {
+            opacity: 0.7;
+            border-color: #00ff00;
+            background: rgba(0, 255, 0, 0.05);
+        }
+
+        .task-item.locked {
+            opacity: 0.5;
+            border-color: #444;
+        }
+
+        .task-content {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .task-name {
+            text-decoration: none;
+        }
+
+        .task-item.completed .task-name {
+            text-decoration: line-through;
+        }
+
+        .task-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .task-actions .btn {
+            padding: 6px 12px;
+            font-size: 14px;
+        }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;ight: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 20px;
+        }
+
+        .modal {
+            max-width: 500px;
+            width: 100%;
+        }
+
+        .modal-header {
+            margin-bottom: 1.5rem;
+            text-align: center;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            margin-top: 2rem;
+        }
+
+        /* Error/Success Messages */
+        .alert {
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            text-align: center;
+        }
+
+        .alert-success {
+            background: rgba(0, 255, 0, 0.1);
+            border: 1px solid rgba(0, 255, 0, 0.3);
+            color: #00ff00;
+        }
+
+        .alert-error {
+            background: rgba(255, 0, 0, 0.1);
+            border: 1px solid rgba(255, 0, 0, 0.3);
+            color: #ff4444;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .container {
+                padding: 0 15px;
+            }
+
+            .glass-card {
+                padding: 20px;
+            }
+
+            .header {
+                flex-direction: column;
+                gap: 1rem;
+                align-items: flex-start;
+            }
+
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+
+            .workflow-item,
+            .task-item {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 1rem;
+            }
+
+            .task-actions {
+                width: 100%;
+                justify-content: flex-end;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .login-card {
+                margin: 10px;
+            }
+
+            .btn {
+                padding: 10px 20px;
+                font-size: 14px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Animated Background -->
+    <canvas id="canvas-bg"></canvas>
+    <div class="bg-animated">
+        <!-- Grid Lines -->
+        <div class="grid-line grid-line-horizontal" style="top: 20%;"></div>
+        <div class="grid-line grid-line-horizontal" style="top: 40%;"></div>
+        <div class="grid-line grid-line-horizontal" style="top: 60%;"></div>
+        <div class="grid-line grid-line-horizontal" style="top: 80%;"></div>
+
+        <div class="grid-line grid-line-vertical" style="left: 20%;"></div>
+        <div class="grid-line grid-line-vertical" style="left: 40%;"></div>
+        <div class="grid-line grid-line-vertical" style="left: 60%;"></div>
+        <div class="grid-line grid-line-vertical" style="left: 80%;"></div>
+
+        <!-- Radar Waves -->
+        <div class="radar-wave" style="top: 25%; left: 25%; width: 50px; height: 50px;"></div>
+        <div class="radar-wave" style="top: 75%; left: 75%; width: 100px; height: 100px; animation-delay: 1s;"></div>
+        <div class="radar-wave" style="top: 15%; left: 65%; width: 80px; height: 80px; animation-delay: 2s;"></div>
+        <div class="radar-wave" style="top: 85%; left: 15%; width: 60px; height: 60px; animation-delay: 3s;"></div>
+
+        <!-- Glow Center -->
+        <div class="glow-center"></div>
+
+        <!-- Particles -->
+        <div class="particle" style="bottom: -10px; left: 10%; animation-delay: 0s;"></div>
+        <div class="particle orange" style="bottom: -30px; left: 30%; animation-delay: 2s;"></div>
+        <div class="particle" style="bottom: -20px; left: 50%; animation-delay: 4s;"></div>
+        <div class="particle orange" style="bottom: -15px; left: 70%; animation-delay: 6s;"></div>
+        <div class="particle" style="bottom: -25px; left: 90%; animation-delay: 8s;"></div>
+
+        <!-- Vignette -->
+        <div class="vignette"></div>
+    </div>
+
+    <!-- Login Screen -->
+    <div id="login-screen" class="login-container">
+        <div class="glass-card login-card">
+            <div class="logo">V8Flow</div>
+
+            <form id="login-form">
+                <div class="form-group">
+                    <label for="login-username">Usuário</label>
+                    <input type="text" id="login-username" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="login-password">Senha</label>
+                    <input type="password" id="login-password" required>
+                </div>
+
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Entrar</button>
+            </form>
+
+            <div id="login-message"></div>
+
+            <div style="text-align: center; margin-top: 1rem;">
+                <button class="btn" onclick="showRegisterForm()">Criar Conta</button>
+            </div>
+
+            <!-- Register Form (hidden by default) -->
+            <form id="register-form" style="display: none; margin-top: 2rem;">
+                <div class="form-group">
+                    <label for="register-username">Usuário</label>
+                    <input type="text" id="register-username" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="register-password">Senha (mínimo 4 caracteres)</label>
+                    <input type="password" id="register-password" minlength="4" required>
+                </div>
+
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Criar Conta</button>
+            </form>
+
+            <div style="text-align: center; margin-top: 1rem; display: none;" id="register-back">
+                <button class="btn" onclick="showLoginForm()">Voltar</button>
+            </div>
+
+            <div id="register-message"></div>
+        </div>
+    </div>
+
+    <!-- Main Application -->
+    <div id="main-screen" class="main-container">
+        <div class="container">
+            <div class="header">
+                <div class="header-left">
+                    <div class="logo" style="margin: 0; font-size: 2rem;">V8Flow</div>
+                    <div style="color: #888;">Olá, <span id="user-name"></span>!</div>
+                </div>
+                <div class="header-right">
+                    <button class="btn" onclick="openSettings()">
+                        <i class="fas fa-cog"></i> Configurações
+                    </button>
+                    <button class="btn" onclick="logout()">
+                        <i class="fas fa-sign-out-alt"></i> Sair
+                    </button>
+                </div>
+            </div>
+
+            <!-- Dashboard -->
+            <div class="dashboard">
+                <div class="glass-card dashboard-card">
+                    <h3>Total de Workflows</h3>
+                    <div class="value" id="total-workflows">0</div>
+                </div>
+                <div class="glass-card dashboard-card">
+                    <h3>% Concluído (Atual)</h3>
+                    <div class="value" id="completion-percentage">0%</div>
+                </div>
+            </div>
+
+            <!-- Create Workflow Section -->
+            <div class="section">
+                <h2 class="section-header">Criar Novo Workflow</h2>
+                <div class="glass-card">
+                    <div style="display: flex; gap: 1rem; align-items: flex-end;">
+                        <div style="flex: 1;">
+                            <label>Nome do Workflow</label>
+                            <input type="text" id="new-workflow-name" placeholder="Ex: Projeto Marketing 2026">
+                        </div>
+                        <button class="btn btn-primary" onclick="createWorkflow()">Criar Workflow</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- My Workflows Section -->
+            <div class="section">
+                <h2 class="section-header">Meus Workflows</h2>
+                <div id="workflows-container">
+                    <div class="glass-card">
+                        <p style="text-align: center; color: #888;">Nenhum workflow criado ainda</p>
+                    </div>
+                </div>
+                <div style="text-align: center; margin-top: 1rem;" id="delete-workflow-btn-container" style="display: none;">
+                    <button class="btn btn-danger" onclick="deleteSelectedWorkflow()">
+                        <i class="fas fa-trash"></i> Excluir Workflow Selecionado
+                    </button>
+                </div>
+            </div>
+
+            <!-- Steps Section -->
+            <div id="steps-section" class="section hidden">
+                <div class="glass-card">
+                    <h2 class="section-header">
+                        <span id="current-workflow-name"></span>
+                        <button class="btn" onclick="deselectWorkflow()" style="float: right;">
+                            <i class="fas fa-times"></i> Fechar
+                        </button>
+                    </h2>
+
+                    <h3>Adicionar Etapa</h3>
+                    <div style="display: flex; gap: 1rem; margin-bottom: 2rem; align-items: flex-end;">
+                        <div style="flex: 1;">
+                            <label>Nome da Etapa</label>
+                            <input type="text" id="new-task-name" placeholder="Ex: Pesquisa de Mercado">
+                        </div>
+                        <button class="btn btn-primary" onclick="addStep()">Adicionar Etapa</button>
+                    </div>
+
+                    <h3>Etapas do Workflow</h3>
+                    <div id="tasks-container">
+                        <p style="text-align: center; color: #888;">Nenhuma etapa adicionada ainda</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="modal-overlay">
+        <div class="glass-card modal">
+            <div class="modal-header">
+                <h2>Configurações</h2>
+            </div>
+
+            <div class="form-group">
+                <label for="current-password">Senha Atual</label>
+                <input type="password" id="current-password" required>
+            </div>
+
+            <div class="form-group">
+                <label for="new-password">Nova Senha</label>
+                <input type="password" id="new-password" minlength="4" required>
+            </div>
+
+            <div class="form-group">
+                <label for="confirm-password">Confirmar Nova Senha</label>
+                <input type="password" id="confirm-password" minlength="4" required>
+            </div>
+
+            <div style="text-align: center;">
+                <button class="btn btn-primary" onclick="changePassword()">Alterar Senha</button>
+            </div>
+
+            <hr style="margin: 2rem 0; border-color: rgba(255, 51, 102, 0.2);">
+
+            <div style="text-align: center;">
+                <button class="btn btn-danger" onclick="confirmDeleteAllWorkflows()">
+                    <i class="fas fa-exclamation-triangle"></i> Excluir TODOS Workflows
+                </button>
+            </div>
+
+            <hr style="margin: 2rem 0; border-color: rgba(255, 51, 102, 0.2);">
+
+            <div style="text-align: center;">
+                <button class="btn btn-danger" onclick="confirmDeleteAccount()">
+                    <i class="fas fa-user-times"></i> Excluir Conta Permanentemente
+                </button>
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn" onclick="closeSettings()">Fechar</button>
+            </div>
+
+            <div id="settings-message"></div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let currentUser = null;
+        let workflows = [];
+        let currentWorkflow = null;
+        let tasks = [];
+
+        // Initialize app
+        function initApp() {
+            createAnimatedBackground();
+            checkLoginState();
+        }
+
+        // Animated background with neural network
+        function createAnimatedBackground() {
+            const canvas = document.getElementById('canvas-bg');
+            const ctx = canvas.getContext('2d');
+
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            // Neural network nodes and connections
+            const nodes = [];
+            const nodeCount = 35;
+
+            // Create nodes
+            for (let i = 0; i < nodeCount; i++) {
+                nodes.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    vx: (Math.random() - 0.5) * 0.5,
+                    vy: (Math.random() - 0.5) * 0.5,
+                    color: i % 2 === 0 ? '#ff3366' : '#ff6600',
+                    size: Math.random() * 3 + 2
+                });
+            }
+
+            function animate() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                // Update nodes
+                nodes.forEach(node => {
+                    node.x += node.vx;
+                    node.y += node.vy;
+
+                    // Bounce off edges
+                    if (node.x < 0 || node.x > canvas.width) node.vx *= -1;
+                    if (node.y < 0 || node.y > canvas.height) node.vy *= -1;
+                });
+
+                // Draw connections
+                nodes.forEach((node, i) => {
+                    nodes.slice(i + 1).forEach(otherNode => {
+                        const distance = Math.sqrt((node.x - otherNode.x) ** 2 + (node.y - otherNode.y) ** 2);
+                        if (distance < 150) {
+                            ctx.strokeStyle = `rgba(255, 51, 102, ${0.1 * (1 - distance / 150)})`;
+                            ctx.lineWidth = 0.5;
+                            ctx.beginPath();
+                            ctx.moveTo(node.x, node.y);
+                            ctx.lineTo(otherNode.x, otherNode.y);
+                            ctx.stroke();
+                        }
+                    });
+                });
+
+                // Draw nodes
+                nodes.forEach(node => {
+                    ctx.fillStyle = node.color;
+                    ctx.beginPath();
+                    ctx.arc(node.x, node.y, node.size, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                requestAnimationFrame(animate);
+            }
+
+            animate();
+
+            // Resize handler
+            window.addEventListener('resize', () => {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            });
+        }
+
+        // Check login state
+        function checkLoginState() {
+            const users = JSON.parse(localStorage.getItem('v8flow_users') || '{}');
+            const currentUsername = localStorage.getItem('v8flow_current_user');
+
+            if (currentUsername && users[currentUsername]) {
+                currentUser = { username: currentUsername };
+                loadUserData();
+                showMainScreen();
+            } else {
+                showLoginScreen();
+            }
+        }
+
+        // Login/Register form handlers
+        document.getElementById('login-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const username = document.getElementById('login-username').value.trim();
+            const password = document.getElementById('login-password').value;
+            login(username, password);
+        });
+
+        document.getElementById('register-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const username = document.getElementById('register-username').value.trim();
+            const password = document.getElementById('register-password').value;
+            register(username, password);
+        });
+
+        function showRegisterForm() {
+            document.getElementById('login-form').style.display = 'none';
+            document.getElementById('register-form').style.display = 'block';
+            document.getElementById('register-back').style.display = 'block';
+            document.getElementById('login-message').style.display = 'none';
+        }
+
+        function showLoginForm() {
+            document.getElementById('login-form').style.display = 'block';
+            document.getElementById('register-form').style.display = 'none';
+            document.getElementById('register-back').style.display = 'none';
+            document.getElementById('register-message').style.display = 'none';
+        }
+
+        function login(username, password) {
+            const users = JSON.parse(localStorage.getItem('v8flow_users') || '{}');
+
+            if (!users[username]) {
+                showMessage('login-message', 'Usuário não encontrado', 'error');
+                return;
+            }
+
+            if (users[username] !== password) {
+                showMessage('login-message', 'Senha incorreta', 'error');
+                return;
+            }
+
+            localStorage.setItem('v8flow_current_user', username);
+            currentUser = { username };
+            loadUserData();
+            showMainScreen();
+        }
+
+        function register(username, password) {
+            const users = JSON.parse(localStorage.getItem('v8flow_users') || '{}');
+
+            if (users[username]) {
+                showMessage('register-message', 'Este usuário já existe', 'error');
+                return;
+            }
+
+            users[username] = password;
+            localStorage.setItem('v8flow_users', JSON.stringify(users));
+            localStorage.setItem(`v8flow_workflows_${username}`, JSON.stringify([]));
+
+            showMessage('register-message', 'Conta criada com sucesso! Faça login.', 'success');
+            setTimeout(() => {
+                showLoginForm();
+                document.getElementById('register-form').reset();
+            }, 2000);
+        }
+
+        function logout() {
+            localStorage.removeItem('v8flow_current_user');
+            currentUser = null;
+            workflows = [];
+            currentWorkflow = null;
+            tasks = [];
+            showLoginScreen();
+            document.getElementById('login-form').reset();
+        }
+
+        function loadUserData() {
+            const userWorkflows = localStorage.getItem(`v8flow_workflows_${currentUser.username}`);
+            workflows = JSON.parse(userWorkflows || '[]');
+            updateDashboard();
+            renderWorkflows();
+        }
+
+        function saveUserData() {
+            localStorage.setItem(`v8flow_workflows_${currentUser.username}`, JSON.stringify(workflows));
+        }
+
+        // UI functions
+        function showLoginScreen() {
+            document.getElementById('login-screen').style.display = 'flex';
+            document.getElementById('main-screen').style.display = 'none';
+            document.getElementById('user-name').textContent = '';
+            document.getElementById('login-username').value = '';
+            document.getElementById('login-password').value = '';
+            document.getElementById('login-message').textContent = '';
+        }
+
+        function showMainScreen() {
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('main-screen').style.display = 'block';
+            document.getElementById('user-name').textContent = currentUser.username;
+            updateDashboard();
+            renderWorkflows();
+        }
+
+        function showMessage(elementId, message, type = 'success') {
+            const element = document.getElementById(elementId);
+            element.innerHTML = `<div class="alert alert-${type}">${message}</div>`;
+            setTimeout(() => { element.innerHTML = ''; }, 3000);
+        }
+
+        // Workflow functions
+        function createWorkflow() {
+            const name = document.getElementById('new-workflow-name').value.trim();
+            if (!name) {
+                showMessage('login-message', 'Nome do workflow é obrigatório', 'error');
+                return;
+            }
+
+            const workflow = {
+                id: Date.now(),
+                name: name,
+                createdAt: new Date().toISOString(),
+                tasks: []
+            };
+
+            workflows.push(workflow);
+            saveUserData();
+            document.getElementById('new-workflow-name').value = '';
+            updateDashboard();
+            renderWorkflows();
+        }
+
+        function deleteWorkflow(workflowId) {
+            if (!confirm('Tem certeza que deseja excluir este workflow e todas as suas etapas?')) {
+                return;
+            }
+
+            workflows = workflows.filter(w => w.id !== workflowId);
+
+            if (currentWorkflow && currentWorkflow.id === workflowId) {
+                currentWorkflow = null;
+                document.getElementById('steps-section').classList.add('hidden');
+            }
+
+            saveUserData();
+            updateDashboard();
+            renderWorkflows();
+        }
+
+        function deleteSelectedWorkflow() {
+            if (!currentWorkflow) {
+                showMessage('login-message', 'Nenhum workflow selecionado', 'error');
+                return;
+            }
+            deleteWorkflow(currentWorkflow.id);
+        }
+
+        // Task functions
+        function addStep() {
+            if (!currentWorkflow) return;
+
+            const name = document.getElementById('new-task-name').value.trim();
+            if (!name) {
+                showMessage('login-message', 'Nome da etapa é obrigatório', 'error');
+                return;
+            }
+
+            const task = {
+                id: Date.now(),
+                name: name,
+                completed: false,
+                order: currentWorkflow.tasks.length,
+                createdAt: new Date().toISOString()
+            };
+
+            const workflowIndex = workflows.findIndex(w => w.id === currentWorkflow.id);
+            if (workflowIndex !== -1) {
+                workflows[workflowIndex].tasks.push(task);
+                currentWorkflow = workflows[workflowIndex];
+                saveUserData();
+                document.getElementById('new-task-name').value = '';
+                renderTasks();
+                updateDashboard();
+            }
+        }
+
+        function toggleTask(taskId, completed) {
+            const workflowIndex = workflows.findIndex(w => w.id === currentWorkflow.id);
+            if (workflowIndex !== -1) {
+                const taskIndex = workflows[workflowIndex].tasks.findIndex(t => t.id === taskId);
+                if (taskIndex !== -1) {
+                    // Check if previous tasks are completed for sequential workflow
+                    if (completed && taskIndex > 0) {
+                        const allPrevCompleted = workflows[workflowIndex].tasks
+                            .slice(0, taskIndex)
+                            .every(t => t.completed);
+
+                        if (!allPrevCompleted) {
+                            showMessage('login-message', 'Complete a etapa anterior primeiro', 'error');
+                            return;
+                        }
+                    }
+
+                    workflows[workflowIndex].tasks[taskIndex].completed = completed;
+                    currentWorkflow = workflows[workflowIndex];
+                    saveUserData();
+                    renderTasks();
+                    updateDashboard();
+                }
+            }
+        }
+
+        function deleteTask(taskId) {
+            if (!confirm('Tem certeza que deseja excluir esta etapa?')) {
+                return;
+            }
+
+            const workflowIndex = workflows.findIndex(w => w.id === currentWorkflow.id);
+            if (workflowIndex !== -1) {
+                workflows[workflowIndex].tasks = workflows[workflowIndex].tasks.filter(t => t.id !== taskId);
+                currentWorkflow = workflows[workflowIndex];
+                saveUserData();
+                renderTasks();
+                updateDashboard();
+            }
+        }
+
+        // Render functions
+        function updateDashboard() {
+            const totalWorkflows = workflows.length;
+            let completionPercentage = 0;
+
+            if (currentWorkflow && currentWorkflow.tasks.length > 0) {
+                const completedTasks = currentWorkflow.tasks.filter(t => t.completed).length;
+                completionPercentage = Math.round((completedTasks / currentWorkflow.tasks.length) * 100);
+            }
+
+            document.getElementById('total-workflows').textContent = totalWorkflows;
+            document.getElementById('completion-percentage').textContent = completionPercentage + '%';
+        }
+
+        function renderWorkflows() {
+            const container = document.getElementById('workflows-container');
+
+            if (workflows.length === 0) {
+                container.innerHTML = '<div class="glass-card"><p style="text-align: center; color: #888;">Nenhum workflow criado ainda</p></div>';
+                document.getElementById('delete-workflow-btn-container').style.display = 'none';
+                return;
+            }
+
+            container.innerHTML = '<div class="workflow-list"></div>';
+            const list = container.firstElementChild;
+
+            workflows.forEach(workflow => {
+                const completedTasks = workflow.tasks.filter(t => t.completed).length;
+                const totalTasks = workflow.tasks.length;
+                const progress = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+
+                const item = document.createElement('div');
+                item.className = `workflow-item ${currentWorkflow && currentWorkflow.id === workflow.id ? 'selected' : ''}`;
+                item.innerHTML = `
+                    <div class="workflow-info">
+                        <h4>${workflow.name}</h4>
+                        <div class="progress">${completedTasks}/${totalTasks} etapas concluídas (${progress}%)</div>
+                    </div>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <button class="btn btn-danger" onclick="deleteWorkflow(${workflow.id})">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                `;
+                item.onclick = (e) => {
+                    if (!e.target.classList.contains('btn')) {
+                        selectWorkflow(workflow);
+                    }
+                };
+                list.appendChild(item);
+            });
+        }
+
+        function renderTasks() {
+            const container = document.getElementById('tasks-container');
+
+            if (!currentWorkflow || currentWorkflow.tasks.length === 0) {
+                container.innerHTML = '<p style="text-align: center; color: #888;">Nenhuma etapa adicionada ainda</p>';
+                return;
+            }
+
+            container.innerHTML = '<div class="task-list"></div>';
+            const list = container.firstElementChild;
+
+            currentWorkflow.tasks.forEach((task, index) => {
+                const isLocked = index > 0 && !currentWorkflow.tasks[index - 1].completed;
+
+                const item = document.createElement('div');
+                item.className = `task-item ${task.completed ? 'completed' : ''} ${isLocked ? 'locked' : ''}`;
+
+                item.innerHTML = `
+                    <div class="task-content">
+                        <input type="checkbox" ${task.completed ? 'checked' : ''} ${isLocked ? 'disabled' : ''}
+                               onchange="toggleTask(${task.id}, this.checked)">
+                        <span class="task-name" ${task.completed ? 'style="text-decoration: line-through"' : ''}>${task.name}</span>
+                    </div>
+                    <div class="task-actions">
+                        ${task.completed ?
+                            `<button class="btn" onclick="toggleTask(${task.id}, false)">Reabrir</button>` :
+                            `<button class="btn" onclick="toggleTask(${task.id}, true)" ${isLocked ? 'disabled' : ''}>Concluir</button>`
+                        }
+                        <button class="btn btn-danger" onclick="deleteTask(${task.id})">Excluir</button>
+                    </div>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function selectWorkflow(workflow) {
+            currentWorkflow = workflow;
+            renderWorkflows();
+            document.getElementById('steps-section').classList.remove('hidden');
+            document.getElementById('current-workflow-name').textContent = workflow.name;
+            document.getElementById('delete-workflow-btn-container').style.display = 'block';
+            renderTasks();
+            updateDashboard();
+        }
+
+        function deselectWorkflow() {
+            currentWorkflow = null;
+            renderWorkflows();
+            document.getElementById('steps-section').classList.add('hidden');
+            document.getElementById('delete-workflow-btn-container').style.display = 'none';
+            updateDashboard();
+        }
+
+        // Settings modal
+        function openSettings() {
+            document.getElementById('settings-modal').style.display = 'flex';
+            document.getElementById('current-password').value = '';
+            document.getElementById('new-password').value = '';
+            document.getElementById('confirm-password').value = '';
+            document.getElementById('settings-message').innerHTML = '';
+        }
+
+        function closeSettings() {
+            document.getElementById('settings-modal').style.display = 'none';
+        }
+
+        function changePassword() {
+            const currentPass = document.getElementById('current-password').value;
+            const newPass = document.getElementById('new-password').value;
+            const confirmPass = document.getElementById('confirm-password').value;
+
+            if (!currentPass || !newPass || !confirmPass) {
+                showMessage('settings-message', 'Preencha todos os campos', 'error');
+                return;
+            }
+
+            if (newPass.length < 4) {
+                showMessage('settings-message', 'A nova senha deve ter pelo menos 4 caracteres', 'error');
+                return;
+            }
+
+            if (newPass !== confirmPass) {
+                showMessage('settings-message', 'As senhas não coincidem', 'error');
+                return;
+            }
+
+            const users = JSON.parse(localStorage.getItem('v8flow_users') || '{}');
+            if (users[currentUser.username] !== currentPass) {
+                showMessage('settings-message', 'Senha atual incorreta', 'error');
+                return;
+            }
+
+            users[currentUser.username] = newPass;
+            localStorage.setItem('v8flow_users', JSON.stringify(users));
+
+            showMessage('settings-message', 'Senha alterada com sucesso!', 'success');
+
+            // Clear fields
+            document.getElementById('current-password').value = '';
+            document.getElementById('new-password').value = '';
+            document.getElementById('confirm-password').value = '';
+        }
+
+        function confirmDeleteAllWorkflows() {
+            if (confirm('ATENÇÃO: Isso excluirá TODOS os workflows e etapas. Tem certeza absoluta?')) {
+                if (confirm('Esta ação é PERMANENTE. Deseja continuar?')) {
+                    workflows = [];
+                    saveUserData();
+                    currentWorkflow = null;
+                    document.getElementById('steps-section').classList.add('hidden');
+                    document.getElementById('delete-workflow-btn-container').style.display = 'none';
+                    updateDashboard();
+                    renderWorkflows();
+                    closeSettings();
+                    showMessage('login-message', 'Todos os workflows foram excluídos', 'success');
+                }
+            }
+        }
+
+        function confirmDeleteAccount() {
+            if (confirm('ATENÇÃO: Isso excluirá sua conta PERMANENTEMENTE com todos os dados. Tem certeza absoluta?')) {
+                if (confirm('Esta é UMA DECISÃO FINAL. Todos os dados serão perdidos. Continuar?')) {
+                    const users = JSON.parse(localStorage.getItem('v8flow_users') || '{}');
+                    delete users[currentUser.username];
+                    localStorage.setItem('v8flow_users', JSON.stringify(users));
+                    localStorage.removeItem(`v8flow_workflows_${currentUser.username}`);
+                    localStorage.removeItem('v8flow_current_user');
+
+                    currentUser = null;
+                    workflows = [];
+                    currentWorkflow = null;
+
+                    closeSettings();
+                    showLoginScreen();
+                    showMessage('login-message', 'Conta excluída permanentemente', 'success');
+                }
+            }
+        }
+
+        // Close modals on outside click
+        document.getElementById('settings-modal').addEventListener('click', (e) => {
+            if (e.target.classList.contains('modal-overlay')) {
+                closeSettings();
+            }
+        });
+
+        // Initialize app when page loads
+        initApp();
+    </script>
+</body>
+</html>
